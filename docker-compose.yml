@@ -6,5 +6,5 @@ services:
     environment:
       # Optional. The app starts and works on sample documents without it.
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.5-flash}
     restart: unless-stopped

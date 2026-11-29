@@ -6,7 +6,7 @@ const rules = require('./rules');
 
 const PORT = process.env.PORT || 3000;
 const KEY = process.env.GEMINI_API_KEY || '';
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
 // Free tier allows about 10 speech requests a day per model, so rotate through all speech models.
 const TTS_MODELS = (process.env.GEMINI_TTS_MODELS || 'gemini-3.8-flash-lite-tts,gemini-3.8-flash-tts,gemini-3.1-flash-tts-preview,gemini-2.5-flash-preview-tts').split(',');
 const ttsBlockedUntil = {}; // model -> time its quota resets
@@ -48,25 +48,34 @@ const listSamples = () =>
   });
 
 // One Gemini call that returns JSON. Throws on any failure so the caller can fall back.
-// Tries the main model, then a lighter backup, each with a time limit, so a busy or
-// out-of-quota Google server never freezes the app.
-const MODELS = [MODEL, process.env.GEMINI_BACKUP_MODEL || 'gemini-2.5-flash-lite'];
+// Gemini text and vision calls go through the Interactions API: new API keys can no longer use
+// the older generateContent endpoint for text models. Tries each model in turn, each with a time
+// limit, so a busy, retired or out-of-quota model never freezes the app.
+const MODELS = [MODEL, ...(process.env.GEMINI_BACKUP_MODELS || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite').split(',')];
+const lowerTypes = (x) => (Array.isArray(x) ? x.map(lowerTypes) : x && typeof x === 'object'
+  ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === 'type' && typeof v === 'string' ? v.toLowerCase() : lowerTypes(v)]))
+  : x);
 async function gemini(parts, schema) {
+  const input = parts.map((p) => (p.inline_data
+    ? { type: 'image', mime_type: p.inline_data.mime_type, data: p.inline_data.data }
+    : { type: 'text', text: p.text }));
   let last;
   for (const model of MODELS) {
     try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY },
         signal: AbortSignal.timeout(25000),
         body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.1 },
+          model,
+          input,
+          response_format: { type: 'text', mime_type: 'application/json', schema: lowerTypes(schema) },
+          generation_config: { thinking_level: 'low' },
         }),
       });
       if (!r.ok) throw new Error(`gemini ${model} ${r.status}: ${(await r.text()).slice(0, 160)}`);
       const j = await r.json();
-      const txt = j.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+      const txt = (j.steps || []).flatMap((st) => st.content || []).map((c) => c.text || '').join('');
       return JSON.parse(txt);
     } catch (e) {
       last = e;
@@ -95,7 +104,7 @@ async function readDocument(image, lang) {
   return gemini([
     { inline_data: { mime_type: m[1], data: m[2] } },
     { text: `You help a person who cannot read understand a document before they sign it.
-1. Transcribe ALL text in the photo exactly, in its original language, into "text". Keep blank lines like "______" as they appear.
+1. Transcribe ALL text in the photo exactly, in its original language, into "text". Keep the original line breaks (one line of the document per line) and keep blank lines like "______" as they appear.
 2. If the photo is not a document or is too blurry to read, set readable=false.
 3. List in "unreadable" any parts you could not read (e.g. "bottom of page, handwritten lines"), described in ${LANG_NAME[lang]}.
 4. Write "summary": at most 5 very short sentences in ${LANG_NAME[lang]}, for someone who cannot read: what the document is, who the two parties are, the money amount, the interest per month AND per year, the duration or instalment, and anything pledged (land, gold, house). Say numbers plainly. Use ONLY what is written. Never say the document is safe. Never give legal advice.` },
