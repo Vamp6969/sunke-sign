@@ -1,0 +1,8 @@
+{
+  "name": "sunke-sign",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Voice-first app that explains documents to people who cannot read them, before they sign.",
+  "scripts": { "start": "node server.js", "test": "node test.js" },
+  "engines": { "node": ">=20" }
+}

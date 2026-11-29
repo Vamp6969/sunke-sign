@@ -1,0 +1,8 @@
+.env
+.git
+node_modules
+*.md
+.tts-cache
+.github
+render.yaml
+test.js

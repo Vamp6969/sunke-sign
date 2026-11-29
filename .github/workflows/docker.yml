@@ -1,0 +1,24 @@
+# Starts the app exactly like the judges will (docker compose up, no .env, no keys)
+# and checks that port 3000 shows the app.
+name: docker compose check
+on: [push, workflow_dispatch]
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rule tests
+        run: node test.js
+      - name: Start with docker compose (no .env, no keys)
+        run: docker compose up -d --build
+      - name: Main screen loads on port 3000
+        run: |
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/ > page.html && break; sleep 2; done
+          grep -q "Sunke Sign" page.html
+          curl -sf http://localhost:3000/api/status | grep -q '"keySet":false'
+          curl -sf -X POST http://localhost:3000/api/analyze -H 'Content-Type: application/json' \
+            -d '{"sampleId":"hindi-loan","lang":"hi","told":"50000, 2%"}' | grep -q '"interest"'
+          echo "App starts and works without keys"
+      - name: Logs
+        if: always()
+        run: docker compose logs
