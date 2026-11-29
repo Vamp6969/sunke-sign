@@ -1,4 +1,4 @@
-// Run: node test.js — checks the fixed warning rules on the sample documents.
+// Run: node test.js. Checks the fixed warning rules on the sample documents.
 const assert = require('assert');
 const fs = require('fs');
 const r = require('./rules');
