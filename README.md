@@ -4,6 +4,8 @@
 
 Built for the Scaler × Wispr Flow *Build for Bharat* hackathon. Theme: **Everyday access for all**.
 
+**Try it live:** https://sunke-sign.onrender.com (open in Google Chrome and allow the microphone; the first visit can take about a minute while the free server wakes up).
+
 ## Run it
 
 ```bash
